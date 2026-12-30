@@ -8,7 +8,7 @@ Yuri acorda amarrado no quarto de uma casa isolada. A energia cai, ele arrebenta
 
 A luz ajuda e atrapalha: a lanterna mostra o caminho, mas denuncia o jogador e esconde as pistas que só brilham no escuro.
 
-**Projeto individual da residência de jogos, Trilha 3. Especialidade: design de níveis.**
+**Projeto individual da residência de jogos, Trilha 3.**
 
 ## Como se joga
 
@@ -38,9 +38,9 @@ O projeto usa a Universal Render Pipeline e o Input System. A Unity baixa os pac
 ## Design de níveis
 
 - **Introdução segura:** o quarto ensina a andar, usar a lanterna e se esconder. A entidade faz uma primeira visita que não pode matar o jogador.
-- **Tensão e descanso:** quarto e banheiro ficam fora da ronda da entidade, que só começa depois da segunda folha. Três sustos marcam pontos-chave da fase.
+- **Tensão e descanso:** quarto e banheiro ficam fora da ronda da entidade, que só começa quando o jogador lê uma folha fora do quarto ou abre o cofre. Três sustos marcam pontos-chave da fase.
 - **Caminhos:** o corredor largo e as salas ligadas entre si formam voltas para despistar a entidade. Um atalho encurta a fuga final.
-- **Legibilidade:** velas, a lâmpada do corredor e a vista de cada janela ajudam o jogador a se localizar.
+- **Legibilidade:** velas, as pistas das folhas e a vista de cada janela ajudam o jogador a se localizar.
 
 ![Mapa da fase](docs/mapa-da-fase.png)
 
