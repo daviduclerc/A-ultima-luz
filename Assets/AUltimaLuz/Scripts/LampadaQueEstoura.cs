@@ -15,7 +15,8 @@ public class LampadaQueEstoura : MonoBehaviour
     [SerializeField] private float segundosDoClarao = 0.3f;
     [SerializeField] private float alcanceDoClarao = 14f;
     [Tooltip("Por quanto tempo o fio ainda solta curtos, que iluminam o corredor aos trancos.")]
-    [SerializeField] private float segundosDeCurto = 1.3f;
+    [SerializeField] private float segundosDeCurto = 2f;
+    [SerializeField] private float forcaDoCurto = 3f;
     [SerializeField] private int quantasFaiscas = 220;
     [SerializeField] private int quantosCacos = 45;
 
@@ -97,7 +98,7 @@ public class LampadaQueEstoura : MonoBehaviour
         // Um clarão forte e, depois, curtos cada vez mais fracos, que deixam ver quem está no corredor.
         float clarao = forcaDoClarao * Mathf.Clamp01(1f - desdeOEstouro / segundosDoClarao);
         float resto = Mathf.Clamp01(1f - desdeOEstouro / Mathf.Max(0.01f, segundosDeCurto));
-        float curto = Mathf.PerlinNoise(semente, Time.time * 24f) > 0.42f ? 1.6f * resto : 0f;
+        float curto = Mathf.PerlinNoise(semente, Time.time * 24f) > 0.42f ? forcaDoCurto * resto : 0f;
         luz.intensity = intensidade * Mathf.Max(clarao, curto);
         luz.enabled = luz.intensity > 0.01f;
         // A luminária balança e vai parando.

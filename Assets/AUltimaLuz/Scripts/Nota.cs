@@ -15,6 +15,16 @@ public class Nota : MonoBehaviour, IInteragivel
     /// <summary>Quantas folhas diferentes já foram lidas nesta partida. Reler a mesma não conta.</summary>
     public static int Lidas => lidas.Count;
 
+    /// <summary>Verdadeiro se já foi lida alguma folha cujo objeto na cena não começa com este nome.</summary>
+    public static bool LeuOutraAlemDe(string comecoDoNome)
+    {
+        foreach (Nota nota in lidas)
+        {
+            if (!nota.name.StartsWith(comecoDoNome, System.StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void Zerar() => lidas.Clear();
 

@@ -5,9 +5,9 @@ using UnityEngine.AI;
 /// <summary>
 /// Sustos ensaiados. Cada um acontece uma vez por partida e nenhum deles pega o jogador.
 /// 1) Depois da primeira folha lida, a porta mais próxima bate sozinha.
-/// 2) No corredor, uma lâmpada acesa atrai o jogador. Perto dela, ela estoura, a lanterna falha e a entidade aparece no fundo.
+/// 2) Assim que o jogador sai do quarto, a lâmpada do corredor estoura, a lanterna falha e a câmera vira para a entidade.
 /// 3) Ao abrir o cofre (outro script chama AbrirCofre), as velas se apagam, ela grita ao longe e começa a caçada.
-/// Também solta a entidade para a ronda: só depois da segunda folha lida, e de preferência depois do susto do corredor.
+/// Também solta a entidade para a ronda: quando ele lê qualquer folha que não seja a do quarto, e de preferência depois do susto do corredor.
 /// Os sons ficam em Resources/Sustos.
 /// </summary>
 [RequireComponent(typeof(JogadorPrimeiraPessoa))]
@@ -21,19 +21,23 @@ public class Sustos : MonoBehaviour
     [Tooltip("Começo e fim do corredor: X mínimo, Z mínimo, X máximo, Z máximo.")]
     [SerializeField] private Vector4 corredor = new Vector4(1f, 8.2f, 27f, 11.8f);
     [Tooltip("Nome, na cena, da luminária que fica acesa e estoura.")]
-    [SerializeField] private string luminaria = "Luminaria do corredor 2";
-    [Tooltip("A que distância da lâmpada, em metros, o susto começa.")]
-    [SerializeField] private float distanciaDaLampada = 5f;
+    [SerializeField] private string luminaria = "Luminaria do corredor 1";
+    [Tooltip("O susto começa quando o Z do jogador passa deste valor. A porta do quarto fica em Z = 8.")]
+    [SerializeField] private float saidaDoQuarto = 8.6f;
+    [Tooltip("Segundos entre a lâmpada começar a piscar e estourar.")]
+    [SerializeField] private float segundosPiscando = 0.6f;
+    [Tooltip("Rapidez com que a câmera vira para a entidade.")]
+    [SerializeField] private float rapidezDaMira = 8f;
     [Tooltip("A que distância do jogador a entidade aparece, em metros. Tenta a máxima primeiro.")]
     [SerializeField] private float distanciaMinima = 3.5f;
     [SerializeField] private float distanciaMaxima = 4.5f;
-    [SerializeField] private float segundosNoEscuro = 1.4f;
+    [SerializeField] private float segundosNoEscuro = 1.9f;
     [Tooltip("Zoom leve quando a entidade aparece: 1 não muda nada, 0,75 aproxima um quarto.")]
     [SerializeField, Range(0.5f, 1f)] private float zoom = 0.78f;
 
     [Header("Começo da ronda")]
-    [Tooltip("A entidade só começa a rondar a casa depois que o jogador leu esta quantidade de folhas diferentes.")]
-    [SerializeField, Min(0)] private int folhasParaARonda = 2;
+    [Tooltip("Começo do nome, na cena, da folha do quarto: é a única que não solta a entidade.")]
+    [SerializeField] private string folhaDoQuarto = "Folha 1 ";
     [Tooltip("Se o susto do corredor ainda não aconteceu, a ronda espera por ele no máximo este tempo.")]
     [SerializeField] private float esperaMaximaPeloSusto = 150f;
 
@@ -112,14 +116,10 @@ public class Sustos : MonoBehaviour
         estavaLendo = lendo;
 
         if (ocupado || entidade == null || Time.deltaTime <= 0f || !jogador.enabled) return;
-        if (entidade.Aguardando && Nota.Lidas >= folhasParaARonda) SoltarParaARonda();
+        if (entidade.Aguardando && Nota.LeuOutraAlemDe(folhaDoQuarto)) SoltarParaARonda();
         if (corredorFeito) return;
-        if (lampada == null || !NoCorredor(transform.position)) return;
-        if (DistanciaNoChao(lampada.transform.position) > distanciaDaLampada) return;
-        // Quase embaixo da lâmpada, ela estoura de qualquer jeito, para o susto não se perder.
-        bool embaixo = DistanciaNoChao(lampada.transform.position) < 2.5f;
-        bool livre = embaixo ? !entidade.EstaPerseguindo : entidade.PodeAparecer && AcharLugar(out _);
-        if (livre) StartCoroutine(AparecerNoCorredor());
+        if (lampada == null || jogador.ArmarioAtual != null || entidade.EstaPerseguindo) return;
+        if (NoCorredor(transform.position) && transform.position.z > saidaDoQuarto) StartCoroutine(AparecerNoCorredor());
     }
 
     private void LateUpdate()
@@ -131,11 +131,13 @@ public class Sustos : MonoBehaviour
         visao.fieldOfView = aberturaNormal * zoomAtual;
     }
 
-    /// <summary>Puxa de leve o olhar para a entidade. O jogador continua podendo mexer a câmera.</summary>
+    /// <summary>Vira a câmera para a entidade, como se Yuri olhasse por instinto.</summary>
     private void VirarPara(Vector3 lugar)
     {
+        float quanto = 1f - Mathf.Exp(-rapidezDaMira * Time.deltaTime);
         float giro = Vector3.SignedAngle(transform.forward, Vector3.ProjectOnPlane(lugar - transform.position, Vector3.up), Vector3.up);
-        transform.Rotate(0f, giro * Mathf.Min(1f, 8f * Time.deltaTime), 0f);
+        transform.Rotate(0f, giro * quanto, 0f);
+        jogador.EndireitarCabeca(quanto);
     }
 
     private void SoltarParaARonda()
@@ -182,9 +184,9 @@ public class Sustos : MonoBehaviour
             if (i == 0) Golpear(1f);
             yield return new WaitForSeconds(0.4f);
         }
+        ocupado = false; // o susto do corredor pode vir logo em seguida
         yield return new WaitForSeconds(3f);
-        if (musica != null) musica.Calada = false;
-        ocupado = false;
+        if (musica != null && !ocupado) musica.Calada = false;
     }
 
     /// <summary>A porta dá um tranco, ou se fecha de uma vez, com o som da batida.</summary>
@@ -218,7 +220,7 @@ public class Sustos : MonoBehaviour
         lampada.Piscando = true;
         lanterna.Piscando = true;
         if (chiado != null) fonteGeral.PlayOneShot(chiado, 0.4f);
-        yield return new WaitForSeconds(0.9f);
+        yield return new WaitForSeconds(segundosPiscando);
 
         lampada.Estourar();
         lanterna.Falhou = true;
@@ -226,22 +228,37 @@ public class Sustos : MonoBehaviour
         fonteDaPorta.transform.position = lampada.Bulbo;
         if (estouro != null) fonteDaPorta.PlayOneShot(estouro, volumeDoEstouro); // o mesmo som vindo da lâmpada, para somar força
         if (golpe != null) fonteGeral.PlayOneShot(golpe, 1f);
-        yield return new WaitForSeconds(0.25f); // o clarão passa antes de ela surgir
-        // Olhando para o lado, ela surge na ponta do olhar, e VirarPara puxa a câmera até ela.
-        bool apareceu = (AcharLugar(out Vector3 lugar) || AcharLugar(out lugar, 120f)) && entidade.PodeAparecer;
-        if (apareceu) entidade.Aparecer(lugar, transform.position);
-        Debug.Log("Susto do corredor: a entidade " + (apareceu ? "apareceu no fundo." : "não coube no que o jogador via."));
-        if (apareceu) zoomAlvo = zoom;
-        // Quem corre para cima dela não a atravessa: ela some antes.
-        for (float t = 0f; t < segundosNoEscuro; t += Time.deltaTime)
+        yield return new WaitForSeconds(0.2f); // o clarão passa antes de ela surgir
+        // Prefere o lado para onde o jogador olha. Se não couber em nenhum, tenta mais um pouco.
+        Vector3 lugar = Vector3.zero;
+        bool apareceu = false;
+        for (float t = 0f; t < 1f && !apareceu; t += Time.deltaTime)
         {
-            if (apareceu && DistanciaNoChao(lugar) < 1.6f) break;
-            if (apareceu) VirarPara(lugar);
-            yield return null;
+            apareceu = entidade.PodeAparecer && (AcharLugar(out lugar) || AcharLugar(out lugar, 180f));
+            if (!apareceu) yield return null;
         }
-
-        zoomAlvo = 1f;
-        if (apareceu) entidade.Desaparecer();
+        Debug.Log("Susto do corredor: a entidade " + (apareceu ? "apareceu em " + lugar : "não teve lugar para aparecer."));
+        if (apareceu)
+        {
+            entidade.Aparecer(lugar, transform.position);
+            zoomAlvo = zoom;
+            // Por um instante o jogador fica parado, e a câmera mira nela.
+            bool prender = jogador.ArmarioAtual == null;
+            if (prender) jogador.Ocupado = true;
+            for (float t = 0f; t < segundosNoEscuro; t += Time.deltaTime)
+            {
+                if (prender) VirarPara(lugar);
+                // A lanterna volta aos trancos e mostra quem está ali.
+                if (t > 0.35f) lanterna.Falhou = false;
+                yield return null;
+            }
+            lanterna.Falhou = true; // apaga de novo para ela sumir no escuro
+            yield return new WaitForSeconds(0.15f);
+            entidade.Desaparecer();
+            zoomAlvo = 1f;
+            if (prender) jogador.Ocupado = false;
+            yield return new WaitForSeconds(0.2f);
+        }
         lanterna.Falhou = false;
         yield return new WaitForSeconds(0.5f);
         lanterna.Piscando = false;

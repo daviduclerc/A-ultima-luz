@@ -41,16 +41,16 @@ public class Entidade : MonoBehaviour
     [SerializeField] private float segundosProcurando = 8f;
     [SerializeField] private float distanciaParaPegar = 1.1f;
     [SerializeField] private float segundosParaAbrirPorta = 0.8f;
-    [Tooltip("Se perdeu o jogador de vista há menos tempo que isto, ela sabe em qual armário ele entrou.")]
-    [SerializeField] private float segundosParaNotarArmario = 0.7f;
+    [Tooltip("Ela só sabe em qual armário o jogador entrou se estiver perseguindo e vendo, até esta distância, em metros.")]
+    [SerializeField] private float distanciaParaNotarArmario = 5f;
     [Tooltip("Distância até a frente do armário para tirar o jogador de lá.")]
     [SerializeField] private float distanciaParaTirarDoArmario = 0.6f;
     [Tooltip("A que distância do armário ela ouve a respiração, em metros.")]
     [SerializeField] private float alcanceDaRespiracao = 2.5f;
     [Tooltip("Quanto tempo ela precisa ouvir a respiração para achar o jogador. É a chance de reagir.")]
-    [SerializeField] private float segundosOuvindoRespiracao = 1.5f;
+    [SerializeField] private float segundosOuvindoRespiracao = 2.5f;
     [Tooltip("Quanto tempo ela procura com o jogador no armário. Deve ser menor que a barra de respiração.")]
-    [SerializeField] private float segundosProcurandoArmario = 5f;
+    [SerializeField] private float segundosProcurandoArmario = 3.5f;
 
     private EntidadeAnimacao animacao;
     private NavMeshAgent agente;
@@ -207,10 +207,12 @@ public class Entidade : MonoBehaviour
         escondido = jogador.ArmarioAtual != null;
         if (escondido == estava) return;
 
-        bool notou = vendo || (estado == Estado.Perseguindo && semVer < segundosParaNotarArmario);
+        bool notou = vendo && estado == Estado.Perseguindo
+                     && DistanciaDoJogador(transform.position) <= distanciaParaNotarArmario;
         viuEsconder = escondido && notou;
         ouvindoRespiracao = 0f;
-        if (viuEsconder && estado != Estado.Perseguindo) MudarPara(Estado.Perseguindo);
+        if (viuEsconder) Avisar("Ele viu você entrar.");
+        else if (escondido) suspeita = 0f;
     }
 
     /// <summary>Perto do armário, quem respira é descoberto. Prender o ar faz ela perder a pista aos poucos.</summary>
@@ -228,7 +230,15 @@ public class Entidade : MonoBehaviour
         if (ouvindoRespiracao < segundosOuvindoRespiracao) return;
 
         viuEsconder = true;
+        Avisar("Ele ouviu você respirar.");
         if (estado != Estado.Perseguindo) MudarPara(Estado.Perseguindo);
+    }
+
+    /// <summary>Conta ao jogador por que o esconderijo falhou.</summary>
+    private void Avisar(string texto)
+    {
+        Debug.Log("Armário: " + texto);
+        jogador.GetComponent<HudJogador>().MostrarMensagem(texto);
     }
 
     private bool OuveRespiracao()
@@ -438,7 +448,9 @@ public class Entidade : MonoBehaviour
         if (vendo || (semVer < segundosAtePerder && !escondido)) ultimaPosicaoVista = LugarDoJogador();
         agente.SetDestination(ultimaPosicaoVista);
 
-        if (semVer >= segundosAtePerder && Chegou()) MudarPara(Estado.Procurando);
+        // Sem saber do armário, ela procura assim que chega: a procura tem de caber em um fôlego preso.
+        bool perdeu = semVer >= segundosAtePerder || (escondido && !viuEsconder);
+        if (perdeu && Chegou()) MudarPara(Estado.Procurando);
     }
 
     private void Procurar()
