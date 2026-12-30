@@ -58,9 +58,9 @@ O documento de design completo está em [`docs/GDD.docx`](docs/GDD.docx).
 
 ## Autoria e uso de inteligência artificial
 
-Direção, escolhas de design e aprovação de cada etapa: Grimaldo.
+Direção, escolhas de design e aprovação de cada etapa: Davi.
 
-O projeto foi feito com apoio de inteligência artificial (Claude, da Anthropic). O código, os modelos 3D, as texturas, as telas, a cena de abertura, as músicas, os sons próprios e a montagem da fase na Unity foram produzidos com a IA, a partir dos pedidos, testes e correções do autor. Este texto também foi escrito com apoio da IA.
+O projeto foi feito com apoio de inteligência artificial (Claude, da Anthropic). os modelos 3D, as texturas, as telas e a cena de abertura. 
 
 O ponto de partida da ideia foi a série "How to Make a Basic First Person Horror Game in Unity", do YouTube.
 
