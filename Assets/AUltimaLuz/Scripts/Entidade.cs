@@ -22,8 +22,12 @@ public class Entidade : MonoBehaviour
     [SerializeField] private float segundosParadaEmCadaPonto = 2f;
     [Tooltip("Ligado: sorteia o próximo ponto da rota. Desligado: segue sempre a mesma ordem.")]
     [SerializeField] private bool variarRota = true;
-    [Tooltip("Quantos dos últimos pontos visitados ficam fora do sorteio, para ela não rodar no mesmo lugar.")]
-    [SerializeField] private int pontosSemRepetir = 3;
+    [Tooltip("Depois de passar por um ponto, ela só volta a escolhê-lo após este tempo.")]
+    [SerializeField] private float segundosSemRepetir = 45f;
+    [Tooltip("Quando desiste de procurar, ela sai de perto: evita os pontos a menos desta distância de lá, em metros.")]
+    [SerializeField] private float distanciaAoDesistir = 9f;
+    [Tooltip("Por quanto tempo ela evita o lugar onde desistiu de procurar.")]
+    [SerializeField] private float segundosLongeDeLa = 40f;
 
     [Header("Visão")]
     [SerializeField] private float alcanceComLanternaAcesa = 16f;
@@ -35,6 +39,8 @@ public class Entidade : MonoBehaviour
     [Header("Audição")]
     [Tooltip("Parte do ruído do jogador que atravessa as paredes.")]
     [SerializeField, Range(0f, 1f)] private float ruidoAtravesDaParede = 0.6f;
+    [Tooltip("Quanto tempo ela procura no lugar de um barulho, como o de uma garrafa quebrando.")]
+    [SerializeField] private float segundosProcurandoBarulho = 12f;
 
     [Header("Perseguição")]
     [SerializeField] private float segundosAtePerder = 3f;
@@ -61,7 +67,10 @@ public class Entidade : MonoBehaviour
     private CharacterController corpoDoJogador;
     private Estado estado;
     private Vector3 ultimaPosicaoVista;
-    private readonly List<int> pontosRecentes = new List<int>();
+    private float[] ultimaVisita;
+    private Vector3 lugarEvitado;
+    private float evitarAte;
+    private bool foiPeloBarulho;
     private int pontoAtual;
     private float tempoDeParada;
     private float espera;
@@ -125,6 +134,9 @@ public class Entidade : MonoBehaviour
         respiracao = jogador.GetComponent<Respiracao>();
         corpoDoJogador = jogador.GetComponent<CharacterController>();
 
+        ultimaVisita = new float[rota.Quantidade];
+        for (int i = 0; i < ultimaVisita.Length; i++) ultimaVisita[i] = -segundosSemRepetir - Random.Range(0f, 30f);
+
         NavegacaoDaCasa.Montar(raioDoCorpo, 2f);
         agente = gameObject.AddComponent<NavMeshAgent>();
         agente.radius = raioDoCorpo;
@@ -142,6 +154,7 @@ public class Entidade : MonoBehaviour
             if (!Visitando) agente.isStopped = true; // CuidarDasPortas solta de novo quando a ronda começa
             return;
         }
+        AnotarVisitas();
         bool vendo = Time.time > cegaAte && ConsegueVer();
         AtualizarEsconderijo(vendo);
         EscutarRespiracao();
@@ -298,6 +311,7 @@ public class Entidade : MonoBehaviour
         esperaDaCacada -= Time.deltaTime;
         if (esperaDaCacada > 0f) return;
         esperaDaCacada = SegundosEntrePistas;
+        foiPeloBarulho = false;
         ultimaPosicaoVista = jogador.transform.position;
         MudarPara(Estado.Investigando);
     }
@@ -361,6 +375,7 @@ public class Entidade : MonoBehaviour
     {
         bool comecou = novo == Estado.Perseguindo && estado != Estado.Perseguindo;
         estado = novo;
+        if (novo == Estado.Patrulhando || novo == Estado.Perseguindo) foiPeloBarulho = false;
         animacao.Perseguindo = novo == Estado.Perseguindo;
         semVer = 0f;
         espera = 0f;
@@ -404,21 +419,25 @@ public class Entidade : MonoBehaviour
         tempoDeParada = segundosParadaEmCadaPonto * (variarRota ? Random.Range(0.4f, 1.6f) : 1f);
     }
 
-    /// <summary>Sorteia um ponto que ela não visitou há pouco. Os mais próximos têm mais chance.</summary>
+    /// <summary>Onde ela passou perto conta como visitado, mesmo sem ser o destino.</summary>
+    private void AnotarVisitas()
+    {
+        for (int i = 0; i < ultimaVisita.Length; i++)
+        {
+            if (Vector3.Distance(transform.position, rota.Ponto(i)) < 3f) ultimaVisita[i] = Time.time;
+        }
+    }
+
+    /// <summary>Sorteia um ponto que ela não visitou há pouco. Os esquecidos há mais tempo têm mais chance.</summary>
     private int ProximoPonto()
     {
         int quantidade = rota.Quantidade;
         if (!variarRota || quantidade < 3) return (pontoAtual + 1) % quantidade;
 
-        pontosRecentes.Remove(pontoAtual);
-        pontosRecentes.Add(pontoAtual);
-        int guardar = Mathf.Clamp(pontosSemRepetir, 1, quantidade - 2);
-        while (pontosRecentes.Count > guardar) pontosRecentes.RemoveAt(0);
-
         float total = 0f;
         for (int i = 0; i < quantidade; i++) total += ChanceDoPonto(i);
         float sorteio = Random.Range(0f, total);
-        int escolhido = (pontoAtual + 1) % quantidade;
+        int escolhido = PontoMaisEsquecido(); // vale quando nenhum ponto pode entrar no sorteio
         for (int i = 0; i < quantidade; i++)
         {
             float chance = ChanceDoPonto(i);
@@ -432,8 +451,40 @@ public class Entidade : MonoBehaviour
 
     private float ChanceDoPonto(int indice)
     {
-        if (pontosRecentes.Contains(indice)) return 0f;
-        return 1f / (4f + Vector3.Distance(transform.position, rota.Ponto(indice)));
+        float semVisita = Time.time - ultimaVisita[indice];
+        if (indice == pontoAtual || semVisita < segundosSemRepetir) return 0f;
+        if (Time.time < evitarAte && Vector3.Distance(lugarEvitado, rota.Ponto(indice)) < distanciaAoDesistir) return 0f;
+        return semVisita * semVisita / (10f + Vector3.Distance(transform.position, rota.Ponto(indice)));
+    }
+
+    private int PontoMaisEsquecido()
+    {
+        int escolhido = pontoAtual == 0 ? 1 : 0;
+        for (int i = 0; i < ultimaVisita.Length; i++)
+        {
+            if (i != pontoAtual && ultimaVisita[i] < ultimaVisita[escolhido]) escolhido = i;
+        }
+        return escolhido;
+    }
+
+    /// <summary>
+    /// Algo quebrou em um lugar da casa: ela vai ver o que foi, mesmo durante a caçada.
+    /// Não adianta enquanto ela está vendo o jogador, nem de mais longe do que o raio, em metros.
+    /// </summary>
+    public bool OuvirBarulho(Vector3 lugar, float raio)
+    {
+        if (!enabled || Aguardando || aparicao || Visitando || Time.time <= cegaAte) return false;
+        if (Vector3.ProjectOnPlane(lugar - transform.position, Vector3.up).magnitude > raio) return false;
+        // Na perseguição, só depois de perdê-lo de vista por um instante.
+        if (viuEsconder || (estado == Estado.Perseguindo && semVer < 0.7f)) return false;
+        if (NavMesh.SamplePosition(new Vector3(lugar.x, 0f, lugar.z), out NavMeshHit chao, 2f, NavMesh.AllAreas)) lugar = chao.position;
+
+        ultimaPosicaoVista = lugar;
+        suspeita = 0f;
+        esperaDaCacada = segundosProcurandoBarulho + 6f; // na caçada, a próxima pista espera ela olhar o barulho
+        MudarPara(Estado.Investigando);
+        foiPeloBarulho = true;
+        return true;
     }
 
     private void Investigar()
@@ -456,8 +507,13 @@ public class Entidade : MonoBehaviour
     private void Procurar()
     {
         tempoProcurando += Time.deltaTime;
-        if (tempoProcurando >= (escondido ? segundosProcurandoArmario : segundosProcurando))
+        float limite = foiPeloBarulho ? segundosProcurandoBarulho : escondido ? segundosProcurandoArmario : segundosProcurando;
+        if (tempoProcurando >= limite)
         {
+            // Vai para longe em vez de retomar o ponto de antes, que pode ser aqui do lado.
+            lugarEvitado = ultimaPosicaoVista;
+            evitarAte = Time.time + segundosLongeDeLa;
+            pontoAtual = ProximoPonto();
             MudarPara(Estado.Patrulhando);
             return;
         }
@@ -478,7 +534,9 @@ public class Entidade : MonoBehaviour
         if (vendo)
         {
             float perto = 1f - Mathf.Clamp01(DistanciaDoJogador(transform.position) / AlcanceAtual());
-            suspeita += Time.deltaTime / Mathf.Lerp(segundosParaReconhecer, 0.2f, perto);
+            // Já desconfiada, ela reconhece na metade do tempo: quem é visto ouve o grito, e não só os passos chegando.
+            float demora = estado == Estado.Patrulhando ? segundosParaReconhecer : segundosParaReconhecer * 0.5f;
+            suspeita += Time.deltaTime / Mathf.Lerp(demora, 0.2f, perto);
             ultimaPosicaoVista = jogador.transform.position;
             if (suspeita >= 1f)
             {
@@ -492,6 +550,7 @@ public class Entidade : MonoBehaviour
         if (vendo ? suspeita > 0.35f : ConsegueOuvir())
         {
             ultimaPosicaoVista = jogador.transform.position;
+            foiPeloBarulho = false;
             if (estado != Estado.Investigando) MudarPara(Estado.Investigando);
             else agente.SetDestination(ultimaPosicaoVista);
         }

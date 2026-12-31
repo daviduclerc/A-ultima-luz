@@ -10,10 +10,17 @@ public class EntidadeSom : MonoBehaviour
     [Tooltip("Até onde dá para ouvir os passos e a respiração, em metros.")]
     [SerializeField] private float alcance = 15f;
 
+    [Header("Grito ao ver o jogador")]
+    [Tooltip("Até esta distância, em metros, o grito toca no volume cheio.")]
+    [SerializeField] private float gritoCheioAte = 14f;
+    [Tooltip("Até onde dá para ouvir o grito, em metros. A casa tem uns 40 de ponta a ponta.")]
+    [SerializeField] private float alcanceDoGrito = 70f;
+
     private Entidade entidade;
     private EntidadeAnimacao animacao;
     private VozDaRespiracao voz;
     private AudioSource fonteEfeitos;
+    private AudioSource fonteGrito;
     private float raiva;
 
     private void Awake()
@@ -22,13 +29,24 @@ public class EntidadeSom : MonoBehaviour
         animacao = GetComponent<EntidadeAnimacao>();
         voz = new VozDaRespiracao(CriarFonte(alcance));
         fonteEfeitos = CriarFonte(alcance * 1.5f);
+        fonteGrito = CriarFonte(alcanceDoGrito);
+        fonteGrito.minDistance = gritoCheioAte;
+        fonteGrito.priority = 0; // nunca é cortado quando há muitos sons ao mesmo tempo
         animacao.Pisou += TocarPasso;
-        entidade.ComecouAPerseguir += () => fonteEfeitos.PlayOneShot(grito, 0.8f);
+        entidade.ComecouAPerseguir += Gritar;
+    }
+
+    private void Gritar()
+    {
+        fonteGrito.Stop();
+        fonteGrito.PlayOneShot(grito, 1f);
+        Debug.Log("A entidade viu o jogador e gritou.");
     }
 
     /// <summary>Grito do susto, no volume máximo e sem depender da distância.</summary>
     public void GritarNoSusto()
     {
+        fonteGrito.Stop();
         fonteEfeitos.Stop();
         fonteEfeitos.spatialBlend = 0f;
         fonteEfeitos.pitch = 1.15f;

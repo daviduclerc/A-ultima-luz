@@ -50,6 +50,9 @@ public class Cofre : MonoBehaviour, IInteragivel
 
     public bool Aberto { get; private set; }
 
+    /// <summary>Aberto e com a chave ainda lá dentro.</summary>
+    public bool TemOQuePegar => Aberto && conteudo != null;
+
     private readonly int[] codigo = { 1, 2, 3, 4 };
     private readonly int[] numeros = new int[4];
     private readonly float[] angulos = new float[4];
@@ -105,7 +108,13 @@ public class Cofre : MonoBehaviour, IInteragivel
 
     public void Interagir(GameObject quem)
     {
-        if (Aberto || EmUso != null) return;
+        if (Aberto)
+        {
+            // Olhar para qualquer parte do cofre aberto já serve: a chave fica no fundo de um vão estreito.
+            if (conteudo != null) conteudo.GetComponent<IInteragivel>()?.Interagir(quem);
+            return;
+        }
+        if (EmUso != null) return;
         jogador = quem.GetComponent<JogadorPrimeiraPessoa>();
         lanterna = quem.GetComponentInChildren<Lanterna>();
         fim = quem.GetComponent<FimDeJogo>();

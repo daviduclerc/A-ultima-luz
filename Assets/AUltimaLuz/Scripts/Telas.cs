@@ -39,7 +39,8 @@ public class Telas : MonoBehaviour
         { "Mouse", "Olhar em volta" },
         { "Shift", "Correr, mas faz barulho" },
         { "Botão direito", "Ligar e apagar a lanterna" },
-        { "E", "Usar portas, notas e armários" },
+        { "E", "Usar e pegar" },
+        { "Botão esquerdo", "Jogar a garrafa, para atrair o vilão" },
         { "Espaço", "Prender a respiração no armário" },
         { "Esc", "Pausar o jogo" }
     };
@@ -137,7 +138,7 @@ public class Telas : MonoBehaviour
     {
         Abrir(fundoDosControles, MostrarMenu);
         painel.EscreverTitulo("Controles", Margem, 300f, 122, painel.CorDoTexto);
-        ListarControles(Margem, 520f, 420f, 70f, 46);
+        ListarControles(Margem, 520f, 400f, 66f, 46);
         painel.AdicionarBotao("Voltar", Margem, 965f, 56, MostrarMenu);
     }
 

@@ -21,6 +21,8 @@ public class HudJogador : MonoBehaviour
     [SerializeField] private string avisoDentro = "Espaço: prender a respiração      E: sair";
 
     [Header("Aviso do cofre")]
+    [SerializeField] private string avisoParaUsarOCofre = "E: abrir o cofre";
+    [SerializeField] private string avisoDaChave = "E: pegar a chave";
     [SerializeField] private string avisoDoCofre = "A e D: escolher      W e S: girar      E: abrir      Esc: sair";
 
     [Header("Cores")]
@@ -44,6 +46,7 @@ public class HudJogador : MonoBehaviour
     private Text textoMensagem;
     private Text textoDasTeclas;
     private Tutorial tutorial;
+    private Arremesso arremesso;
     private string mensagem = "";
     private float tempoDaMensagem;
 
@@ -70,6 +73,7 @@ public class HudJogador : MonoBehaviour
         // Para mudar os textos do tutorial no Inspector, basta colocar o componente Tutorial no Jogador.
         if (!TryGetComponent(out tutorial)) tutorial = gameObject.AddComponent<Tutorial>();
         if (!TryGetComponent<Sustos>(out _)) gameObject.AddComponent<Sustos>();
+        if (!TryGetComponent(out arremesso)) arremesso = gameObject.AddComponent<Arremesso>();
         textoDasTeclas = CriarTexto("Aviso das teclas", tela, 0.08f, 0.15f, 30);
     }
 
@@ -100,7 +104,14 @@ public class HudJogador : MonoBehaviour
             if (jogador.ArmarioAtual.EmMovimento) return "";
             return interacao.SaidaBloqueada ? avisoSoPrender : avisoDentro;
         }
-        return interacao.AlvoNaMira is Armario ? avisoParaEntrar : tutorial.Aviso;
+        if (interacao.AlvoNaMira is Armario) return avisoParaEntrar;
+        if (interacao.AlvoNaMira is Chave) return avisoDaChave;
+        if (interacao.AlvoNaMira is Cofre cofre)
+        {
+            if (!cofre.Aberto) return avisoParaUsarOCofre;
+            if (cofre.TemOQuePegar) return avisoDaChave;
+        }
+        return arremesso.Aviso != "" ? arremesso.Aviso : tutorial.Aviso;
     }
 
     private void AtualizarMensagem()

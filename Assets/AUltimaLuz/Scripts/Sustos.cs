@@ -31,6 +31,8 @@ public class Sustos : MonoBehaviour
     [Tooltip("A que distância do jogador a entidade aparece, em metros. Tenta a máxima primeiro.")]
     [SerializeField] private float distanciaMinima = 3.5f;
     [SerializeField] private float distanciaMaxima = 4.5f;
+    [Tooltip("Ligado: aparece à direita de quem sai do quarto, o lado comprido do corredor. Desligado: à esquerda.")]
+    [SerializeField] private bool apareceADireita = true;
     [SerializeField] private float segundosNoEscuro = 1.9f;
     [Tooltip("Zoom leve quando a entidade aparece: 1 não muda nada, 0,75 aproxima um quarto.")]
     [SerializeField, Range(0.5f, 1f)] private float zoom = 0.78f;
@@ -229,12 +231,12 @@ public class Sustos : MonoBehaviour
         if (estouro != null) fonteDaPorta.PlayOneShot(estouro, volumeDoEstouro); // o mesmo som vindo da lâmpada, para somar força
         if (golpe != null) fonteGeral.PlayOneShot(golpe, 1f);
         yield return new WaitForSeconds(0.2f); // o clarão passa antes de ela surgir
-        // Prefere o lado para onde o jogador olha. Se não couber em nenhum, tenta mais um pouco.
+        // Sempre do mesmo lado, e a câmera vira para lá. Se não couber em nenhum, tenta mais um pouco.
         Vector3 lugar = Vector3.zero;
         bool apareceu = false;
         for (float t = 0f; t < 1f && !apareceu; t += Time.deltaTime)
         {
-            apareceu = entidade.PodeAparecer && (AcharLugar(out lugar) || AcharLugar(out lugar, 180f));
+            apareceu = entidade.PodeAparecer && AcharLugar(out lugar);
             if (!apareceu) yield return null;
         }
         Debug.Log("Susto do corredor: a entidade " + (apareceu ? "apareceu em " + lugar : "não teve lugar para aparecer."));
@@ -267,14 +269,14 @@ public class Sustos : MonoBehaviour
         ocupado = false;
     }
 
-    /// <summary>Procura um ponto do corredor sem nada na frente, até este ângulo de onde o jogador olha.</summary>
-    private bool AcharLugar(out Vector3 lugar, float anguloMaximo = 40f)
+    /// <summary>Procura um ponto do corredor sem nada na frente. O outro lado só vale se não couber no preferido.</summary>
+    private bool AcharLugar(out Vector3 lugar)
     {
-        float frente = Mathf.Sign(olhos.forward.x);
-        return AcharLugarPara(frente, anguloMaximo, out lugar) || AcharLugarPara(-frente, anguloMaximo, out lugar);
+        float lado = apareceADireita ? 1f : -1f;
+        return AcharLugarPara(lado, out lugar) || AcharLugarPara(-lado, out lugar);
     }
 
-    private bool AcharLugarPara(float sentido, float anguloMaximo, out Vector3 lugar)
+    private bool AcharLugarPara(float sentido, out Vector3 lugar)
     {
         float meio = (corredor.y + corredor.w) * 0.5f;
         for (float d = distanciaMaxima; d >= distanciaMinima; d -= 0.25f)
@@ -282,8 +284,6 @@ public class Sustos : MonoBehaviour
             lugar = new Vector3(transform.position.x + sentido * d, 0f, meio);
             if (!NoCorredor(lugar)) continue;
             Vector3 rosto = lugar + Vector3.up * 1.8f;
-            Vector3 olhar = Vector3.ProjectOnPlane(olhos.forward, Vector3.up);
-            if (Vector3.Angle(olhar, lugar - transform.position) > anguloMaximo) continue;
             if (!NavMesh.SamplePosition(lugar, out NavMeshHit chao, 0.4f, NavMesh.AllAreas)) continue;
             // A linha começa à frente, para não bater no próprio corpo do jogador.
             Vector3 inicio = olhos.position + (rosto - olhos.position).normalized * 0.6f;
