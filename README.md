@@ -2,7 +2,7 @@
 
 Survival horror em primeira pessoa para PC (Windows), feito na Unity.
 
-[![Baixar o jogo](https://img.shields.io/badge/Baixar_o_jogo-Windows-4A3AFF?style=for-the-badge)](https://github.com/daviduclerc/A-ultima-luz/releases/tag/v1.0)
+[![Baixar o jogo](https://img.shields.io/badge/Baixar_o_jogo-Windows-4A3AFF?style=for-the-badge)](https://github.com/daviduclerc/A-ultima-luz/releases/latest)
 
 Na página que abrir, baixe **A.Ultima.Luz.Jogo.zip**. Extraia tudo e abra **A Última Luz.exe**. Os arquivos "Source code" são o projeto da Unity, não o jogo pronto.
 
