@@ -2,6 +2,12 @@
 
 Survival horror em primeira pessoa para PC (Windows), feito na Unity.
 
+[![Baixar o jogo](https://img.shields.io/badge/Baixar_o_jogo-Windows-4A3AFF?style=for-the-badge)](https://github.com/daviduclerc/A-ultima-luz/releases/tag/v1.0)
+
+Na página que abrir, baixe **A.Ultima.Luz.Jogo.zip**. Extraia tudo e abra **A Última Luz.exe**. Os arquivos "Source code" são o projeto da Unity, não o jogo pronto.
+
+Se aparecer o aviso "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**.
+
 ![Menu do jogo](docs/menu.jpg)
 
 Yuri acorda amarrado no quarto de uma casa isolada. A energia cai, ele arrebenta a corda e encontra uma lanterna. Há mais alguma coisa na casa, e ele tem quatro dias para fugir.
